@@ -48,20 +48,47 @@ fn current_project_path_string() -> String {
         .unwrap_or_default()
 }
 
+fn escape_sqlite_glob_literal(value: &str) -> String {
+    let mut escaped = String::with_capacity(value.len());
+    for ch in value.chars() {
+        match ch {
+            '*' => escaped.push_str("[*]"),
+            '?' => escaped.push_str("[?]"),
+            '[' => escaped.push_str("[[]"),
+            _ => escaped.push(ch),
+        }
+    }
+    escaped
+}
+
 /// Build SQL filter params for project-scoped queries.
 /// Returns (exact_match, glob_prefix) for WHERE clause.
-/// Uses GLOB instead of LIKE to avoid `_` and `%` in paths acting as wildcards. // changed: GLOB
+/// Uses escaped GLOB instead of LIKE to avoid `_`, `%`, `*`, `?`, and `[` in
+/// paths acting as wildcards.
 fn project_filter_params(project_path: Option<&str>) -> (Option<String>, Option<String>) {
     match project_path {
         Some(p) => (
             Some(p.to_string()),
-            Some(format!("{}{}*", p, std::path::MAIN_SEPARATOR)), // changed: GLOB pattern with * wildcard
+            Some(format!(
+                "{}{}*",
+                escape_sqlite_glob_literal(p),
+                std::path::MAIN_SEPARATOR
+            )),
         ),
         None => (None, None),
     }
 }
 
 use super::constants::{DEFAULT_HISTORY_DAYS, HISTORY_DB, RTK_DATA_DIR};
+
+fn telemetry_command_label(cmd: &str) -> String {
+    let mut parts = cmd.split_whitespace();
+    match (parts.next(), parts.next()) {
+        (Some(first), Some(second)) => format!("{first} {second}"),
+        (Some(first), None) => first.to_string(),
+        _ => String::new(),
+    }
+}
 
 /// Main tracking interface for recording and querying command history.
 ///
@@ -1061,7 +1088,7 @@ impl Tracker {
         let rows = stmt.query_map(params![limit as i64], |row| {
             let cmd: String = row.get(0)?;
             let sav: f64 = row.get(1)?;
-            let short = cmd.split_whitespace().take(3).collect::<Vec<_>>().join(" ");
+            let short = telemetry_command_label(&cmd);
             Ok((short, sav))
         })?;
         Ok(rows.filter_map(|r| r.ok()).collect())
@@ -1217,7 +1244,7 @@ fn categorize_command(rtk_cmd: &str) -> String {
     .to_string()
 }
 
-fn get_db_path() -> Result<PathBuf> {
+pub(crate) fn get_db_path() -> Result<PathBuf> {
     // Priority 1: Environment variable RTK_DB_PATH
     if let Ok(custom_path) = std::env::var("RTK_DB_PATH") {
         return Ok(PathBuf::from(custom_path));
@@ -1568,6 +1595,32 @@ mod tests {
         );
     }
 
+    #[test]
+    fn test_low_savings_commands_redacts_arguments_for_telemetry() {
+        let tracker = Tracker::new_in_memory().expect("Failed to create in-memory tracker");
+
+        tracker
+            .record(
+                "curl https://secret.example/api?token=abc",
+                "rtk curl https://secret.example/api?token=abc",
+                100,
+                80,
+                10,
+            )
+            .expect("Failed to record low-savings command");
+
+        let low = tracker
+            .low_savings_commands(5)
+            .expect("Failed to query low-savings commands");
+
+        assert_eq!(low.len(), 1);
+        assert_eq!(low[0].0, "rtk curl");
+        assert!(
+            !low[0].0.contains("secret.example") && !low[0].0.contains("token=abc"),
+            "telemetry command labels must not include user-provided arguments"
+        );
+    }
+
     // 9. project_filter_params uses GLOB pattern with * wildcard // added
     #[test]
     fn test_project_filter_params_glob_pattern() {
@@ -1603,6 +1656,17 @@ mod tests {
         assert_eq!(
             glob_val,
             format!("/home/user/my_project{}*", std::path::MAIN_SEPARATOR)
+        );
+    }
+
+    #[test]
+    fn test_project_filter_params_escapes_glob_metacharacters() {
+        let path = "/home/user/proj[abc]*?";
+        let (exact, glob) = project_filter_params(Some(path));
+        assert_eq!(exact.unwrap(), path);
+        assert_eq!(
+            glob.unwrap(),
+            format!("/home/user/proj[[]abc][*][?]{}*", std::path::MAIN_SEPARATOR)
         );
     }
 

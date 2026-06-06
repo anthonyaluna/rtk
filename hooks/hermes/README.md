@@ -22,6 +22,8 @@ python3 -m unittest discover -s hooks/hermes
 
 Hermes loads plugins from Python, so the plugin entrypoint is Python. The Python code is only a thin Hermes adapter. It reads the Hermes terminal tool payload, calls `rtk rewrite` for the actual command decision, then mutates the terminal tool `command` before Hermes executes it.
 
+The plugin only mutates commands when `rtk rewrite` exits with code `0`, which means RTK's own permission model found an explicit allow. Exit code `3` means ask/default and is passed through unchanged because this adapter does not prove or control Hermes' host approval ordering.
+
 All rewrite rules stay in Rust inside `rtk rewrite`. When RTK adds or changes command rewrite behavior, the Hermes plugin picks up that behavior by delegating to the RTK binary.
 
 ## Fail-open behavior

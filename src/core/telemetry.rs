@@ -14,7 +14,6 @@ use std::sync::OnceLock;
 static CACHED_SALT: OnceLock<String> = OnceLock::new();
 
 const TELEMETRY_URL: Option<&str> = option_env!("RTK_TELEMETRY_URL");
-const TELEMETRY_TOKEN: Option<&str> = option_env!("RTK_TELEMETRY_TOKEN");
 const PING_INTERVAL_SECS: u64 = 23 * 3600; // 23 hours
 
 /// Send a telemetry ping if enabled and not already sent today.
@@ -141,11 +140,7 @@ fn send_ping() -> Result<(), Box<dyn std::error::Error>> {
         "meta_usage": enriched.meta_usage,
     });
 
-    let mut req = ureq::post(url).set("Content-Type", "application/json");
-
-    if let Some(token) = TELEMETRY_TOKEN {
-        req = req.set("X-RTK-Token", token);
-    }
+    let req = ureq::post(url).set("Content-Type", "application/json");
 
     // 2 second timeout — if server is down, we move on
     req.timeout(std::time::Duration::from_secs(2))
@@ -602,5 +597,31 @@ mod tests {
         // Should not panic even if directories don't exist
         let count = count_custom_toml_filters();
         assert!(count < 10000); // sanity check
+    }
+
+    #[test]
+    fn test_telemetry_auth_token_is_not_compiled_into_release_artifacts() {
+        let token_env = concat!("RTK_", "TELEMETRY_", "TOKEN");
+        let auth_header = concat!("X-RTK", "-Token");
+        let release_workflow = include_str!("../../.github/workflows/release.yml");
+        let telemetry_source = include_str!("telemetry.rs");
+        let telemetry_cmd_source = include_str!("telemetry_cmd.rs");
+
+        assert!(
+            !release_workflow.contains(token_env),
+            "release workflow must not pass private telemetry tokens into public builds"
+        );
+        assert!(
+            !telemetry_source.contains(token_env),
+            "telemetry code must not compile private telemetry token env vars into binaries"
+        );
+        assert!(
+            !telemetry_cmd_source.contains(token_env),
+            "telemetry erasure code must not compile private telemetry token env vars into binaries"
+        );
+        assert!(
+            !telemetry_source.contains(auth_header) && !telemetry_cmd_source.contains(auth_header),
+            "public binaries must not send a private telemetry auth header"
+        );
     }
 }

@@ -128,17 +128,7 @@ fn run_forget() -> Result<()> {
         let _ = std::fs::remove_file(&marker_path);
     }
 
-    // Purge local tracking database (GDPR Art. 17 — right to erasure applies to local data too)
-    let db_path = dirs::data_local_dir()
-        .unwrap_or_else(|| std::path::PathBuf::from("."))
-        .join(super::constants::RTK_DATA_DIR)
-        .join(super::constants::HISTORY_DB);
-    if db_path.exists() {
-        match std::fs::remove_file(&db_path) {
-            Ok(()) => println!("Local tracking database deleted: {}", db_path.display()),
-            Err(e) => eprintln!("rtk: could not delete {}: {}", db_path.display(), e),
-        }
-    }
+    delete_local_tracking_database();
 
     // Send server-side erasure request
     if let Some(hash) = device_hash {
@@ -158,6 +148,17 @@ fn run_forget() -> Result<()> {
     Ok(())
 }
 
+fn delete_local_tracking_database() {
+    match super::tracking::get_db_path() {
+        Ok(db_path) if db_path.exists() => match std::fs::remove_file(&db_path) {
+            Ok(()) => println!("Local tracking database deleted: {}", db_path.display()),
+            Err(e) => eprintln!("rtk: could not delete {}: {}", db_path.display(), e),
+        },
+        Ok(_) => {}
+        Err(e) => eprintln!("rtk: could not resolve local tracking database path: {e}"),
+    }
+}
+
 fn send_erasure_request(device_hash: &str) -> Result<()> {
     let url = option_env!("RTK_TELEMETRY_URL");
     let url = match url {
@@ -170,14 +171,37 @@ fn send_erasure_request(device_hash: &str) -> Result<()> {
         "action": "erasure",
     });
 
-    let mut req = ureq::post(&url).set("Content-Type", "application/json");
-
-    if let Some(token) = option_env!("RTK_TELEMETRY_TOKEN") {
-        req = req.set("X-RTK-Token", token);
-    }
+    let req = ureq::post(&url).set("Content-Type", "application/json");
 
     req.timeout(std::time::Duration::from_secs(5))
         .send_string(&payload.to_string())?;
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Mutex;
+
+    static ENV_LOCK: Mutex<()> = Mutex::new(());
+
+    #[test]
+    fn test_forget_deletes_custom_tracking_database_path() {
+        let _guard = ENV_LOCK.lock().unwrap();
+        let db_path = std::env::temp_dir().join(format!(
+            "rtk_forget_custom_tracking_{}.db",
+            std::process::id()
+        ));
+        std::fs::write(&db_path, b"tracking data").expect("Failed to create custom DB file");
+
+        std::env::set_var("RTK_DB_PATH", &db_path);
+        delete_local_tracking_database();
+        std::env::remove_var("RTK_DB_PATH");
+
+        assert!(
+            !db_path.exists(),
+            "telemetry forget must delete the active custom tracking database path"
+        );
+    }
 }

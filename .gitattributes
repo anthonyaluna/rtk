@@ -2,3 +2,11 @@
 # Without this, Windows runners (core.autocrlf=true) check fixtures out with
 # CRLF, and tests that synthesize CRLF input from them produce \r\r\n.
 tests/fixtures/** -text
+.gitattributes text eol=lf
+*.sh text eol=lf
+*.py text eol=lf
+*.rs text eol=lf
+*.md text eol=lf
+*.ts text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf

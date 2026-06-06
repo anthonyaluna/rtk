@@ -27,6 +27,7 @@ export const RtkOpenCodePlugin: Plugin = async ({ $ }) => {
 
       try {
         const result = await $`rtk rewrite ${command}`.quiet().nothrow()
+        if (result.exitCode !== 0) return
         const rewritten = String(result.stdout).trim()
         if (rewritten && rewritten !== command) {
           ;(args as Record<string, unknown>).command = rewritten

@@ -39,9 +39,9 @@ Each agent subdirectory has its own README with hook-specific details:
 - **[`cline/`](cline/README.md)** — Rules file (prompt-level), `.clinerules` project-local installation
 - **[`windsurf/`](windsurf/README.md)** — Rules file (prompt-level), `.windsurfrules` workspace-scoped
 - **[`codex/`](codex/README.md)** — Awareness document, `AGENTS.md` integration, `$CODEX_HOME` or `~/.codex/` location
-- **[`opencode/`](opencode/README.md)** — TypeScript plugin, `zx` library, `tool.execute.before` event, in-place mutation
-- **[`pi/`](pi/README.md)** — TypeScript extension, `tool_call` event, `isToolCallEventType` guard, in-place mutation, `~/.pi/agent/extensions/`
-- **[`hermes/`](hermes/README.md)** — Python plugin, `pre_tool_call` hook, in-place terminal command mutation
+- **[`opencode/`](opencode/README.md)** — TypeScript plugin, `zx` library, `tool.execute.before` event, explicit-allow in-place mutation
+- **[`pi/`](pi/README.md)** — TypeScript extension, `tool_call` event, `isToolCallEventType` guard, explicit-allow in-place mutation, `~/.pi/agent/extensions/`
+- **[`hermes/`](hermes/README.md)** — Python plugin, `pre_tool_call` hook, explicit-allow terminal command mutation
 
 ## Supported Agents
 
@@ -55,9 +55,9 @@ Each agent subdirectory has its own README with hook-specific details:
 | Cline / Roo Code | Custom instructions (rules file) | Prompt-level guidance | N/A |
 | Windsurf | Custom instructions (rules file) | Prompt-level guidance | N/A |
 | Codex CLI | AGENTS.md / instructions | Prompt-level guidance | N/A |
-| OpenCode | TypeScript plugin (`tool.execute.before`) | In-place mutation | Yes |
-| Pi | TypeScript extension (`tool_call` event) | In-place mutation | Yes |
-| Hermes | Python plugin (`pre_tool_call`) | In-place mutation | Yes |
+| OpenCode | TypeScript plugin (`tool.execute.before`) | Explicit-allow in-place mutation | Yes, code 0 only |
+| Pi | TypeScript extension (`tool_call` event) | Explicit-allow in-place mutation | Yes, code 0 only |
+| Hermes | Python plugin (`pre_tool_call`) | Explicit-allow in-place mutation | Yes, code 0 only |
 
 ## JSON Formats by Agent
 
@@ -163,6 +163,7 @@ Mutates `args.command` in-place via the zx library:
 
 ```typescript
 const result = await $`rtk rewrite ${command}`.quiet().nothrow()
+if (result.exitCode !== 0) return
 const rewritten = String(result.stdout).trim()
 if (rewritten && rewritten !== command) {
   (args as Record<string, unknown>).command = rewritten
@@ -176,7 +177,7 @@ Mutates `args["command"]` in-place via the `pre_tool_call` hook:
 ```python
 result = subprocess.run(["rtk", "rewrite", command], capture_output=True, text=True, timeout=2)
 rewritten = result.stdout.strip()
-if result.returncode in {0, 3} and rewritten and rewritten != command:
+if result.returncode == 0 and rewritten and rewritten != command:
     args["command"] = rewritten
 ```
 

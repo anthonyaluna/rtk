@@ -10,7 +10,9 @@ RTK's Pi extension is a **rewrite-only token optimizer**. It mutates bash comman
 **Permission gating is intentionally out of scope.** RTK does not block, confirm, or audit
 commands — that concern belongs to a dedicated permission extension (e.g. one that gates
 `rm -rf`, `sudo`, etc.). This separation keeps RTK's hook fast, predictable, and composable
-with other Pi extensions.
+with other Pi extensions. Because Pi approval ordering is not proven by this adapter, the
+extension only rewrites commands when `rtk rewrite` exits with code `0` for an explicit allow.
+Ask/default rewrites exit with code `3` and pass through unchanged.
 
 ## Specifics
 
@@ -56,5 +58,5 @@ RTK_DISABLED=1 pi -e ./hooks/pi/rtk.ts
 ## Design Notes
 
 - All filtering logic lives in `rtk rewrite` (the Rust registry), not in this file
-- Exit codes 0 and 3 both mean "rewrite and allow"; they are handled identically
+- Exit code 0 means "rewrite"; exit code 3 means "ask/default" and passes through unchanged
 - Uses `pi.exec` for subprocess management — consistent with Pi's extension API

@@ -137,7 +137,7 @@ class RtkRewritePluginTest(unittest.TestCase):
 
         self.assertEqual({"command": "rtk git status"}, args)
 
-    def test_rewrite_returncode_three_mutates_same_terminal_args_dict(self):
+    def test_rewrite_returncode_three_preserves_original_command(self):
         module, callback = self.load_callback()
         args = {"command": "git status"}
 
@@ -148,7 +148,7 @@ class RtkRewritePluginTest(unittest.TestCase):
         ):
             callback(tool_name="terminal", args=args)
 
-        self.assertEqual({"command": "rtk git status"}, args)
+        self.assertEqual({"command": "git status"}, args)
 
     def test_rewrite_returncode_zero_mutates_when_rewrite_changes_command(self):
         module, callback = self.load_callback()
@@ -164,7 +164,7 @@ class RtkRewritePluginTest(unittest.TestCase):
         self.assertEqual({"command": "rtk git status"}, args)
 
     def test_expected_passthrough_returncodes_do_not_warn_or_mutate(self):
-        for returncode in (1, 2):
+        for returncode in (1, 2, 3):
             with self.subTest(returncode=returncode):
                 module, callback = self.load_callback()
                 args = {"command": "git status"}

@@ -62,7 +62,7 @@ This data directly drives our roadmap. For example, if telemetry shows that 40% 
 |-------|---------|---------|
 | `passthrough_top` | `["git:15", "npm:8"]` | Top 5 commands with 0% savings — these need filters |
 | `parse_failures_24h` | `3` | Filter fragility — high count means filters are breaking |
-| `low_savings_commands` | `["rtk docker ps:25%"]` | Commands averaging <30% savings — filters to improve |
+| `low_savings_commands` | `["rtk docker:25%"]` | Commands averaging <30% savings — filters to improve. Labels include only the RTK command family, not user-provided arguments. |
 | `avg_savings_per_command` | `68.5` | Unweighted average (vs global which is volume-biased) |
 
 ### Ecosystem distribution
@@ -136,7 +136,7 @@ export RTK_TELEMETRY_DISABLED=1
 
 - **Server-side**: telemetry records are retained for a maximum of **12 months**, then automatically purged (periodic task every 24 hours).
 - **Server-side (erasure log)**: IP addresses in the erasure audit log are **anonymized after 6 months** (GDPR — IP is personal data).
-- **Client-side**: the local SQLite database (`~/.local/share/rtk/tracking.db`) retains data for **90 days** by default (configurable via `tracking.history_days` in `config.toml`). Deleted entirely by `rtk telemetry forget`.
+- **Client-side**: the local SQLite database (`~/.local/share/rtk/history.db`, or the configured `tracking.database_path` / `RTK_DB_PATH`) retains data for **90 days** by default (configurable via `tracking.history_days` in `config.toml`). Deleted entirely by `rtk telemetry forget`.
 
 ## Your Rights (GDPR)
 
@@ -157,7 +157,8 @@ Under the EU General Data Protection Regulation, you have the right to:
 
 ## Data Handling
 
-- Telemetry endpoint URL and auth token are injected at **compile time** via `option_env!()` — they are not in the source code
+- The telemetry endpoint URL is injected at **compile time** via `option_env!()` — it is not in the source code
+- Release binaries must not embed private telemetry authentication tokens. Protect telemetry ingestion server-side with public-endpoint abuse controls such as rate limits, schema validation, and retention limits.
 - All communications use HTTPS (TLS)
 - Data is used exclusively for RTK product improvement
 - No data is sold or shared with third parties
@@ -166,7 +167,7 @@ Under the EU General Data Protection Regulation, you have the right to:
 ### Server-side Requirements
 
 The telemetry server must implement:
-- `POST /erasure` endpoint accepting `{"device_hash": "...", "action": "erasure"}`, authenticated via `X-RTK-Token`
+- `POST /erasure` endpoint accepting `{"device_hash": "...", "action": "erasure"}` without requiring a private token embedded in public binaries
 - Automatic periodic purge of telemetry records older than 12 months
 - Audit log for erasure requests (GDPR Art. 17(2) accountability) with IP anonymization after 6 months
 

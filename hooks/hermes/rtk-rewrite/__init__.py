@@ -9,8 +9,8 @@ import subprocess
 import sys
 
 
-ACCEPTED_REWRITE_RETURN_CODES = {0, 3}
-EXPECTED_PASSTHROUGH_RETURN_CODES = {1, 2}
+ACCEPTED_REWRITE_RETURN_CODES = {0}
+EXPECTED_PASSTHROUGH_RETURN_CODES = {1, 2, 3}
 _rtk_available = None
 _rtk_missing_warned = False
 

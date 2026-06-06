@@ -8,7 +8,7 @@
 // Exit code contract for `rtk rewrite`:
 //   0 + stdout  Rewrite found → mutate command
 //   1           No RTK equivalent → pass through unchanged
-//   3 + stdout  Rewrite (advisory) → mutate command
+//   3 + stdout  Rewrite needs host approval → pass through unchanged
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent"
 import { isToolCallEventType } from "@earendil-works/pi-coding-agent"
@@ -34,7 +34,7 @@ async function rewriteCommand(
     signal,
   })
   if (result.killed) return null
-  if (result.code !== 0 && result.code !== 3) return null
+  if (result.code !== 0) return null
   return result.stdout.trim() || null
 }
 

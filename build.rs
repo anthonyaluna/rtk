@@ -3,13 +3,17 @@ use std::fs;
 use std::path::Path;
 
 fn main() {
-    #[cfg(windows)]
+    // Clap + the full command graph can exceed the default 1 MiB Windows
+    // main-thread stack during process startup. Reserve a larger stack for
+    // the CLI binary so `rtk.exe --version`, `--help`, and hook entry
+    // points start reliably without requiring ad-hoc RUSTFLAGS.
+    #[cfg(all(windows, target_env = "msvc"))]
     {
-        // Clap + the full command graph can exceed the default 1 MiB Windows
-        // main-thread stack during process startup. Reserve a larger stack for
-        // the CLI binary so `rtk.exe --version`, `--help`, and hook entry
-        // points start reliably without requiring ad-hoc RUSTFLAGS.
         println!("cargo:rustc-link-arg=/STACK:8388608");
+    }
+    #[cfg(all(windows, target_env = "gnu"))]
+    {
+        println!("cargo:rustc-link-arg=-Wl,--stack,8388608");
     }
 
     let filters_dir = Path::new("src/filters");
