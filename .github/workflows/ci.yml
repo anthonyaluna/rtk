@@ -148,6 +148,19 @@ jobs:
       - name: Install fish (wrap coverage)
         if: runner.os == 'macOS'
         run: brew install fish
+      # Git Bash on windows-latest does not guarantee an `unzip` command, but
+      # the installer and its traversal tests require the real zip path.
+      # Provision the missing test dependency instead of accepting a skipped
+      # Windows install test.
+      - name: Install unzip (Windows install tests)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install unzip --no-progress -y
+          $chocoBin = Join-Path $env:ChocolateyInstall 'bin'
+          $env:Path = "$chocoBin;$env:Path"
+          $unzip = Get-Command unzip -ErrorAction Stop
+          Split-Path -Parent $unzip.Source | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
         # `--all` is `--workspace`: `rtk` + `engine`. `proxy/` is tested in
         # its own job, since it is not a member.
       - run: cargo test --all
